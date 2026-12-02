@@ -3,7 +3,8 @@ Class {
 	#superclass : 'Object',
 	#instVars : [
 		'violation',
-		'fixes'
+		'fixes',
+		'fixError'
 	],
 	#category : 'MooseRuleEngine',
 	#package : 'MooseRuleEngine'
@@ -13,6 +14,19 @@ Class {
 MRERemediation >> addFix: fix [
 
 	fixes push: fix
+]
+
+{ #category : 'accessing' }
+MRERemediation >> fixError [
+	"The error the rule signaled while fixing my violation, if it did: I then have no fixes"
+
+	^ fixError
+]
+
+{ #category : 'accessing' }
+MRERemediation >> fixError: anError [
+
+	fixError := anError
 ]
 
 { #category : 'accessing' }

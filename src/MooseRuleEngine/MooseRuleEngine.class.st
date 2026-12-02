@@ -66,13 +66,15 @@ MooseRuleEngine >> files: anObject [
 
 { #category : 'fix - static' }
 MooseRuleEngine >> fix: violations [
+	"A fix that fails costs the fixes of its violation, not the run: its remediation keeps the violation and the error, without fixes"
 
 	^ violations collect: [ :violation |
-			  | fixes |
-			  fixes := violation rule fix: violation.
-			  MRERemediation new
-				  violation: violation;
-				  fixes: fixes ]
+			  | remediation |
+			  remediation := MRERemediation new violation: violation.
+			  [ remediation fixes: (violation rule fix: violation) ]
+				  on: Error
+				  do: [ :error | remediation fixError: error ].
+			  remediation ]
 ]
 
 { #category : 'accessing' }
