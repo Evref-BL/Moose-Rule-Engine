@@ -1,0 +1,23 @@
+src/MooseRuleEngine/MREOutdatedSonarqubeIssue.class.st
+  s_daa5c7fffc1935::t_0457ebb56cd234 1-65
+src/MooseRuleEngine/MRESonarqubeHelper.class.st
+  s_daa5c7fffc1935::t_0457ebb56cd234 29,35-48,112-132,163
+src/MooseRuleEngine-Tests/MRESonarqubeHelperTest.class.st
+  s_daa5c7fffc1935::t_0457ebb56cd234 14-45,190-206,278-319,485-494
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "1d661a098cb4f3d2a3dfc5f234c93dfd53cf2e34",
+  "prompts": {},
+  "sessions": {
+    "s_daa5c7fffc1935": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6a334cc4-b1e0-4006-8076-129715516857",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Kilian B <60846047+knowbased@users.noreply.github.com>"
+    }
+  }
+}
