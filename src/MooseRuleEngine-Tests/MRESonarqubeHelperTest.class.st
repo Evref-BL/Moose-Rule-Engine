@@ -12,6 +12,38 @@ Class {
 }
 
 { #category : 'running' }
+MRESonarqubeHelperTest >> helperReturning: issues [
+
+	| sonarqubeApi |
+	sonarqubeApi := SonarAPIMock new.
+	(sonarqubeApi issues stub searchWithParams: Any) willReturn: issues.
+	^ MRESonarqubeHelper new
+		  sonarqubeApi: sonarqubeApi;
+		  projectKey: 'projectKey';
+		  mergeRequestId: 1;
+		  type: 'mergeRequest';
+		  yourself
+]
+
+{ #category : 'running' }
+MRESonarqubeHelperTest >> issueAtLine: line hash: hash [
+	"SonarQube's hash of a line is the MD5 of the line without its whitespace"
+
+	^ {
+		  (#rule -> 'typescript:S2933').
+		  (#status -> 'OPEN').
+		  (#line -> line).
+		  (#hash -> hash).
+		  (#textRange -> {
+			   (#startLine -> line).
+			   (#endLine -> line).
+			   (#startOffset -> 2).
+			   (#endOffset -> 6) } asDictionary).
+		  (#flows -> {  }).
+		  (#message -> 'Make name readonly') } asDictionary
+]
+
+{ #category : 'running' }
 MRESonarqubeHelperTest >> setUp [
 
 	super setUp.
@@ -156,6 +188,23 @@ MRESonarqubeHelperTest >> testAllViolationsOfInFileUsingRuleIdWithFilePath [
 ]
 
 { #category : 'tests' }
+MRESonarqubeHelperTest >> testKeepsTheIssuesWhoseLineIsUnchanged [
+
+	| helper |
+	helper := self helperReturning:
+		          { (self
+			           issueAtLine: 2
+			           hash: '6b81bb63a44e2d987b4977b4003853e5') }.
+
+	self
+		assert: (helper
+				 violationsOf: MRERule new
+				 inFile: self userFile
+				 usingRuleId: 'typescript:S2933') size
+		equals: 1
+]
+
+{ #category : 'tests' }
 MRESonarqubeHelperTest >> testParseIssueIntoViolationOfRuleInFile [
 
 	| issue sonarHelper violation rule location1 location2 fileContent file expectedEntity message |
@@ -224,6 +273,48 @@ MRESonarqubeHelperTest >> testParseTextRangeIntoEntityOfFile [
 		assert: entity startPos
 		equals: (textRangeClass at: #startOffset) + 1.
 	self assert: entity endPos equals: (textRangeClass at: #endOffset)
+]
+
+{ #category : 'tests' }
+MRESonarqubeHelperTest >> testSkipsTheIssuesWhoseLineChangedOrIsGone [
+	"The issues of an analysis older than the code"
+
+	| changed gone helper file rule violations notifications |
+	changed := self
+		           issueAtLine: 2
+		           hash: 'f293113fec560f9a3d4b8cdbbf6dc2f1'.
+	gone := self issueAtLine: 40 hash: '6b81bb63a44e2d987b4977b4003853e5'.
+	helper := self helperReturning: {
+			          changed.
+			          gone }.
+	file := self userFile.
+	rule := MRERule new.
+	notifications := OrderedCollection new.
+
+	violations := [
+	              helper
+		              violationsOf: rule
+		              inFile: file
+		              usingRuleId: 'typescript:S2933' ]
+		              on: MREOutdatedSonarqubeIssue
+		              do: [ :notification |
+				              notifications add: notification.
+				              notification resume ].
+
+	self assert: violations isEmpty.
+	self
+		assert: (notifications
+				 collect: [ :notification | notification issue ]
+				 as: Array)
+		equals: {
+				changed.
+				gone }.
+	self assert: notifications first file identicalTo: file.
+	self assert: notifications first rule identicalTo: rule.
+	self
+		assert: notifications first messageText
+		equals:
+		'SonarQube analysis is out of date: issue typescript:S2933 skipped at user.ts:2, the line changed since the analysis'
 ]
 
 { #category : 'tests' }
@@ -370,4 +461,34 @@ MRESonarqubeHelperTest >> testViolationsOfInFileUsingRuleIdIfAll [
 	self
 		assertCollection: violations first entities
 		hasSameElements: { entity }
+]
+
+{ #category : 'tests' }
+MRESonarqubeHelperTest >> testViolationsOfInFileUsingRuleIdSignalsAnUnknownType [
+
+	| helper |
+	helper := MRESonarqubeHelper new type: 'newCode'.
+
+	self
+		should: [
+				helper
+					violationsOf: MRERule new
+					inFile: (MREFile new path: 'test.ts')
+					usingRuleId: 'typescript:S1128' ]
+		raise: Error
+		withExceptionDo: [ :error |
+				self
+					assert: error messageText
+					equals:
+					'Unknown SonarQube analyse type: ''newCode'' (expected ''all'' or ''mergeRequest'')' ]
+]
+
+{ #category : 'running' }
+MRESonarqubeHelperTest >> userFile [
+
+	^ MREFile new
+		  path: 'user.ts';
+		  content: 'export class User {
+  name = user.name;
+}'
 ]

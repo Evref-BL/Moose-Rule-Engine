@@ -26,9 +26,24 @@ MRESonarqubeHelper >> allViolationsOf: rule inFile: file usingRuleId: ruleId [
 
 	issues := sonarqubeApi issues searchWithParams: params.
 	issues := issues select: [ :issue | (issue at: #status) = 'OPEN' ].
+	issues := self rejectOutOfDate: issues ofRule: rule inFile: file.
 
 	^ issues collect: [ :issue |
 		  self parseIssueIntoViolation: issue ofRule: rule inFile: file ]
+]
+
+{ #category : 'testing' }
+MRESonarqubeHelper >> isOutOfDate: issue inFile: file [
+	"The issue's line no longer holds the code SonarQube analysed. SonarQube gives each issue the hash of its line: the MD5 of the line without its whitespace. An issue without hash is kept"
+
+	| hash lines lineNumber |
+	hash := issue at: #hash ifAbsent: [ ^ false ].
+	lines := file content lines.
+	lineNumber := issue at: #line.
+	^ lineNumber > lines size or: [
+			  (MD5 hashMessage:
+				   ((lines at: lineNumber) reject: [ :character |
+					    character isSeparator ]) utf8Encoded) hex ~= hash ]
 ]
 
 { #category : 'accessing' }
@@ -94,6 +109,27 @@ MRESonarqubeHelper >> projectKey: anObject [
 	projectKey := anObject
 ]
 
+{ #category : 'filtering' }
+MRESonarqubeHelper >> rejectOutOfDate: issues ofRule: rule inFile: file [
+	"Leave out each issue whose line changed since the analysis, which happens when the analysis is older than the code. Say so in the Transcript and with a MREOutdatedSonarqubeIssue"
+
+	| outOfDate |
+	outOfDate := issues select: [ :issue |
+		             self isOutOfDate: issue inFile: file ].
+	outOfDate do: [ :issue |
+			| notification |
+			notification := MREOutdatedSonarqubeIssue new
+				                issue: issue;
+				                file: file;
+				                rule: rule;
+				                yourself.
+			Transcript
+				show: notification messageText;
+				cr.
+			notification signal ].
+	^ issues reject: [ :issue | outOfDate includes: issue ]
+]
+
 { #category : 'accessing' }
 MRESonarqubeHelper >> sonarqubeApi: anObject [
 
@@ -124,6 +160,7 @@ MRESonarqubeHelper >> violationsInMergeRequestOf: rule inFile: file usingRuleId:
 	issues := sonarqubeApi issues searchWithParams: params.
 
 	issues := issues select: [ :issue | (issue at: #status) = 'OPEN' ].
+	issues := self rejectOutOfDate: issues ofRule: rule inFile: file.
 
 	^ issues collect: [ :issue |
 		  self parseIssueIntoViolation: issue ofRule: rule inFile: file ]
@@ -139,5 +176,9 @@ MRESonarqubeHelper >> violationsOf: rule inFile: file usingRuleId: ruleId [
 				  usingRuleId: ruleId ].
 
 	type = 'all' ifTrue: [
-		^ self allViolationsOf: rule inFile: file usingRuleId: ruleId ]
+		^ self allViolationsOf: rule inFile: file usingRuleId: ruleId ].
+
+	self error:
+		('Unknown SonarQube analyse type: {1} (expected ''all'' or ''mergeRequest'')'
+			 format: { type printString })
 ]
