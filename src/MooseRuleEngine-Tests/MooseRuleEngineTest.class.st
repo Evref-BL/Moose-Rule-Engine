@@ -155,6 +155,27 @@ MooseRuleEngineTest >> testFix [
 ]
 
 { #category : 'tests' }
+MooseRuleEngineTest >> testFixKeepsGoingWhenAFixFails [
+	"A fix that fails costs the fixes of its violation, not those of the others"
+
+	| failing working remediations |
+	failing := MREViolation new rule: RuleMockFailingFix new.
+	working := MREViolation new rule: rule1 new.
+
+	remediations := ruleEngine fix: {
+			                failing.
+			                working }.
+
+	self assert: remediations size equals: 2.
+	self assert: remediations first violation identicalTo: failing.
+	self assertEmpty: remediations first fixes.
+	self assert: (remediations first fixError isKindOf: SubscriptOutOfBounds).
+	self assert: remediations second violation identicalTo: working.
+	self assert: remediations second fixes size equals: 1.
+	self assert: remediations second fixError isNil
+]
+
+{ #category : 'tests' }
 MooseRuleEngineTest >> testSetFiles [
 
 	ruleEngine setFiles: {
